@@ -51,7 +51,7 @@ export const captureOptions: {
 }[] = [
 	{
 		field: "streamConfiguration",
-		key: "capture.stream.configuration",
+		key: "capture.stream.config",
 		list: "streams",
 		label: "CAPTURE_AGENT.OPTIONS.STREAM_CONFIGURATION",
 	},

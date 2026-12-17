@@ -218,7 +218,8 @@ type EventDetailsState = {
 	errorStatistics: SerializedError | null,
 	statusStatisticsValue: "uninitialized" | "loading" | "succeeded" | "failed",
 	errorStatisticsValue: SerializedError | null,
-	statusUsageStatistics: "uninitialized" | "loading" | "succeeded" | "failed",
+	// "unavailable": this Opencast has no basic statistics, or the user may not read those of the event
+	statusUsageStatistics: "uninitialized" | "loading" | "succeeded" | "failed" | "unavailable",
 	errorUsageStatistics: SerializedError | null,
 	statusUsageDailyStatistics: "uninitialized" | "loading" | "succeeded" | "failed",
 	errorUsageDailyStatistics: SerializedError | null,
@@ -385,7 +386,7 @@ type EventDetailsState = {
 	usageStatistics: {
 		views: number,
 		watchtime: number,
-		completenessThreshold: string,
+		completenessThreshold: string | null,
 	},
 	usageDailyStatistics: {
 		day: string,
@@ -628,7 +629,7 @@ const initialState: EventDetailsState = {
 	usageStatistics: {
 		views: 0,
 		watchtime: 0,
-		completenessThreshold: "",
+		completenessThreshold: null,
 	},
 	usageDailyStatistics: [],
 	tobiraData: {
@@ -1601,31 +1602,40 @@ export const fetchEventStatisticsValueUpdate = createAppAsyncThunk("eventDetails
 	);
 });
 
+// Resolves to null if there are no usage statistics to show for the event
 export const fetchEventUsageStatistics = createAppAsyncThunk("eventDetails/fetchEventUsageStatistics", async (eventId: Event["id"]) => {
-	const [totalResponse, completenessThresholdResponse] = await Promise.all([
-		axios.get<{ views: number, watchtime: number }>(
-			"/basic-statistics-aggregation/video/total",
-			{ params: { itemId: eventId } },
-		),
-		axios.get<string>("/basic-statistics/completenessThreshold"),
-	]);
+	try {
+		const [totalResponse, completenessThresholdResponse] = await Promise.all([
+			axios.get<{ views: number, watchtime: number }>(
+				"/basic-statistics-aggregation/video/total",
+				{ params: { itemId: eventId } },
+			),
+			axios.get<string | null>("/basic-statistics/completenessThreshold"),
+		]);
 
-	return {
-		views: totalResponse.data.views,
-		watchtime: totalResponse.data.watchtime,
-		completenessThreshold: completenessThresholdResponse.data,
-	};
+		return {
+			views: totalResponse.data.views,
+			watchtime: totalResponse.data.watchtime,
+			completenessThreshold: completenessThresholdResponse.data,
+		};
+	} catch (error) {
+		// 404: basic statistics are not installed. 403: the user may not read the statistics of this event.
+		if (axios.isAxiosError(error) && (error.response?.status === 404 || error.response?.status === 403)) {
+			return null;
+		}
+		throw error;
+	}
 });
 
 export const fetchEventUsageDailyStatistics = createAppAsyncThunk("eventDetails/fetchEventUsageDailyStatistics", async (params: {
 	eventId: Event["id"],
 	from: string,
 	to: string,
-}) => {
+}, { signal }) => {
 	const { eventId, from, to } = params;
 	const data = await axios.get<EventDetailsState["usageDailyStatistics"]>(
 		"/basic-statistics-aggregation/video/daily",
-		{ params: { itemId: eventId, from, to } },
+		{ params: { itemId: eventId, from, to }, signal },
 	);
 	return data.data;
 });
@@ -2593,18 +2603,19 @@ const eventDetailsSlice = createSlice({
 				state.statusUsageStatistics = "loading";
 			})
 			.addCase(fetchEventUsageStatistics.fulfilled, (state, action: PayloadAction<
-				EventDetailsState["usageStatistics"]
+				EventDetailsState["usageStatistics"] | null
 			>) => {
+				if (action.payload === null) {
+					state.statusUsageStatistics = "unavailable";
+					state.usageStatistics = initialState.usageStatistics;
+					return;
+				}
 				state.statusUsageStatistics = "succeeded";
 				state.usageStatistics = action.payload;
 			})
 			.addCase(fetchEventUsageStatistics.rejected, (state, action) => {
 				state.statusUsageStatistics = "failed";
-				state.usageStatistics = {
-					views: 0,
-					watchtime: 0,
-					completenessThreshold: "",
-				};
+				state.usageStatistics = initialState.usageStatistics;
 				state.errorUsageStatistics = action.error;
 				console.error(action.error);
 			})
@@ -2619,6 +2630,10 @@ const eventDetailsSlice = createSlice({
 				state.usageDailyStatistics = action.payload;
 			})
 			.addCase(fetchEventUsageDailyStatistics.rejected, (state, action) => {
+				// Aborted, as its range is no longer shown
+				if (action.meta.aborted) {
+					return;
+				}
 				state.statusUsageDailyStatistics = "failed";
 				state.usageDailyStatistics = [];
 				state.errorUsageDailyStatistics = action.error;

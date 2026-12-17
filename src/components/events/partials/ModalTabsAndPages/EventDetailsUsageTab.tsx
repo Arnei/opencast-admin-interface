@@ -4,6 +4,7 @@ import ModalContentTable from "../../../shared/modals/ModalContentTable";
 import { NotificationComponent } from "../../../shared/Notifications";
 import ButtonLikeAnchor from "../../../shared/ButtonLikeAnchor";
 import EventDetailsUsageDailyDetail from "./EventDetailsUsageDailyDetail";
+import EventDetailsUsageIncompleteWarning from "./EventDetailsUsageIncompleteWarning";
 import { useAppDispatch, useAppSelector } from "../../../../store";
 import {
 	getModalUsageTabHierarchy,
@@ -77,14 +78,7 @@ const EventDetailsUsageTab = ({
 						/>
 					)}
 					{!isFetching && isPossiblyIncomplete && (
-						<NotificationComponent
-							notification={{
-								type: "warning",
-								message: "EVENTS.EVENTS.DETAILS.USAGE.INCOMPLETE_WARNING",
-								id: 0,
-								parameter: { date: completenessThreshold },
-							}}
-						/>
+						<EventDetailsUsageIncompleteWarning completenessThreshold={completenessThreshold} />
 					)}
 					<div className="obj tbl-details">
 						<header>{t(header)}</header>

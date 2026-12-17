@@ -9,6 +9,7 @@ import ButtonLikeAnchor from "../../../shared/ButtonLikeAnchor";
 import { useAppDispatch, useAppSelector } from "../../../../store";
 import {
 	getUsageDailyStatistics,
+	getUsageStatistics,
 	hasUsageDailyStatisticsError,
 	isFetchingUsageDailyStatistics,
 } from "../../../../selectors/eventDetailsSelectors";
@@ -16,6 +17,7 @@ import { fetchEventUsageDailyStatistics } from "../../../../slices/eventDetailsS
 import { formatHMS } from "../../../../utils/dateUtils";
 import { getCurrentLanguageInformation } from "../../../../utils/utils";
 import i18n from "../../../../i18n/i18n";
+import EventDetailsUsageIncompleteWarning from "./EventDetailsUsageIncompleteWarning";
 
 type Metric = "views" | "watchtime";
 
@@ -46,6 +48,7 @@ const EventDetailsUsageDailyDetail = ({ eventId }: { eventId: string }) => {
 	const dailyStatistics = useAppSelector(state => getUsageDailyStatistics(state));
 	const isFetching = useAppSelector(state => isFetchingUsageDailyStatistics(state));
 	const hasError = useAppSelector(state => hasUsageDailyStatisticsError(state));
+	const { completenessThreshold } = useAppSelector(state => getUsageStatistics(state));
 
 	const rangeEnd = endDate ?? startDate;
 
@@ -57,11 +60,13 @@ const EventDetailsUsageDailyDetail = ({ eventId }: { eventId: string }) => {
 		// early on their first day that fall in the *previous* UTC day (and
 		// symmetrically for a viewer behind UTC on their last day), so the
 		// UTC-day-bounded backend range needs padding to cover them.
-		dispatch(fetchEventUsageDailyStatistics({
+		const request = dispatch(fetchEventUsageDailyStatistics({
 			eventId,
 			from: format(subDays(startDate, 1), DATE_FORMAT),
 			to: format(addDays(endDate, 1), DATE_FORMAT),
 		}));
+		// A response for a range that is no longer selected must not overwrite the current one
+		return () => request.abort();
 	}, [dispatch, eventId, startDate, endDate]);
 
 	const dateLocale = getCurrentLanguageInformation(i18n.language)?.dateLocale;
@@ -153,6 +158,11 @@ const EventDetailsUsageDailyDetail = ({ eventId }: { eventId: string }) => {
 						locale={dateLocale}
 					/>
 				</div>
+
+				{/* The threshold is an ISO date, so it compares correctly as a string */}
+				{!!completenessThreshold && format(startDate, DATE_FORMAT) < completenessThreshold && (
+					<EventDetailsUsageIncompleteWarning completenessThreshold={completenessThreshold} />
+				)}
 
 				{hasError && (
 					<NotificationComponent

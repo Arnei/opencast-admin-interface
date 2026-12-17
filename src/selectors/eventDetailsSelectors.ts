@@ -197,8 +197,10 @@ export const isFetchingStatistics = (state: RootState) =>
 	state.eventDetails.statusStatistics === "loading";
 
 /* selectors for usage statistics */
+// The tab also shows if fetching failed, to tell the user about it
 export const hasUsageStatistics = (state: RootState) =>
-	state.eventDetails.statusUsageStatistics === "succeeded";
+	state.eventDetails.statusUsageStatistics === "succeeded"
+	|| state.eventDetails.statusUsageStatistics === "failed";
 export const getUsageStatistics = (state: RootState) =>
 	state.eventDetails.usageStatistics;
 export const hasUsageStatisticsError = (state: RootState) =>

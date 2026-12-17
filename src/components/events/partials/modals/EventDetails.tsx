@@ -93,6 +93,7 @@ const EventDetails = ({
 }) => {
 	const { t } = useTranslation();
 	const dispatch = useAppDispatch();
+	const user = useAppSelector(state => getUserInformation(state));
 
 	useEffect(() => {
 		dispatch(removeNotificationWizardForm());
@@ -100,7 +101,9 @@ const EventDetails = ({
 		dispatch(fetchMetadata(eventId));
 		dispatch(fetchSchedulingInfo(eventId));
 		dispatch(fetchEventStatistics(eventId));
-		dispatch(fetchEventUsageStatistics(eventId));
+		if (hasAccess("ROLE_UI_EVENTS_DETAILS_USAGE_VIEW", user)) {
+			dispatch(fetchEventUsageStatistics(eventId));
+		}
 		dispatch(fetchAssetUploadOptions());
 
 		dispatch(fetchHasActiveTransactions(eventId)).then(fetchTransactionResult => {
@@ -136,7 +139,6 @@ const EventDetails = ({
 	const page = useAppSelector(state => getModalPage(state));
 	const modalEvent = useAppSelector(state => getModalEvent(state));
 	const workflowTabHierarchy = useAppSelector(state => getModalWorkflowTabHierarchy(state));
-	const user = useAppSelector(state => getUserInformation(state));
 	const metadata = useAppSelector(state => getMetadata(state));
 	const extendedMetadata = useAppSelector(state => getExtendedMetadata(state));
 	const isLoadingMetadata = useAppSelector(state => isFetchingMetadata(state));
